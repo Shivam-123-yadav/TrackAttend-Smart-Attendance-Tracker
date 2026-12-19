@@ -1,156 +1,138 @@
-# Klickit Attendance System
+# TrackAttend — Smart Employee Attendance Tracker
 
-Modern Django-based employee attendance tracking system designed for organizations to manage daily attendance with automated tracking, Google Sheets integration, and intelligent attendance rules.
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white) ![Django](https://img.shields.io/badge/Django-092E20?style=flat-square&logo=django&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![Google Sheets API](https://img.shields.io/badge/Google%20Sheets%20API-34A853?style=flat-square&logo=googlesheets&logoColor=white) ![Pandas](https://img.shields.io/badge/Pandas-150458?style=flat-square&logo=pandas&logoColor=white)
 
-The system supports camera-based check-ins, automated attendance calculations, and real-time Google Sheets synchronization for transparent employee tracking.
+An attendance system used in-house at KlickIT. Employees check in and out with a photo taken by the
+browser camera. The system applies late and half-day rules automatically, fills in absences and Sundays,
+and mirrors every record to a per-employee Google Sheet so managers can review attendance without
+logging in.
 
 ---
 
-## Key Features
+## Features
 
-- Face / camera-based check-in & check-out (base64 image upload)
-- One **Check-In** and **Check-Out** per day validation
-- Automatic **Google Sheets synchronization** per employee
-- Automatic **absent marking for missing days**
-- **Sunday holiday detection** based on adjacent working days
-- **Late / Half-Day remarks** based on check-in time
-- Dashboard with **name, date, and month filters**
-- **Excel export** of attendance records
-- **Background thread processing** for faster UI response
-- Full **Admin panel support** for attendance management
+- **Photo check-in / check-out** — the camera image is sent as base64 and stored with the record
+- **One check-in and one check-out per day**, with a minimum gap enforced
+- **Automatic remarks** — *Late* and *Half Day* based on check-in time
+- **Gap filling** — missing working days are marked *Absent*
+- **Smart Sundays** — a Sunday is counted as a holiday based on attendance on the adjacent working days
+- **Holiday calendar** managed from the admin
+- **Google Sheets sync** — one sheet per employee, updated in a background thread so the UI stays fast;
+  edits made in Django admin are synced too (via signals)
+- **Dashboard** filtered by employee name, date and month
+- **Excel export** from the database or from Google Sheets (pandas + openpyxl)
 
 ---
 
 ## Attendance Rules
 
 | Rule | Logic |
-|-----|------|
-| Late Mark | Check-in after **10:15 AM** |
-| Half Day | Check-in after **10:30 AM** |
-| Check-Out | Allowed after minimum **5 minutes gap** |
-| Sunday | Auto-marked based on adjacent working days |
-| Missing Days | Automatically marked as **Absent** |
+|---|---|
+| Late | Check-in after **10:15 AM** |
+| Half day | Check-in after **10:30 AM** |
+| Check-out | Allowed only after a minimum **5-minute** gap |
+| Sunday | Holiday or absent, decided from adjacent working days |
+| Missing day | Marked **Absent** automatically |
 
----
-
-## System Features Overview
-
-| Feature | Status | Description |
-|-------|--------|-------------|
-| Check-in / Check-out with photo | ✓ | Base64 image captured and stored |
-| One IN + one OUT per day | ✓ | Prevents duplicate entries |
-| Google Sheets sync | ✓ | Individual sheet per employee |
-| Auto absent marking | ✓ | Detects gaps between attendance |
-| Sunday holiday logic | ✓ | Based on attendance pattern |
-| Late / Half-day remark | ✓ | Automatic calculation |
-| Dashboard filters | ✓ | Search by name/date/month |
-| Excel export | ✓ | From DB or Google Sheets |
-| Admin panel | ✓ | Manual edits also sync to Sheets |
-| Background processing | ✓ | Fast UI using threads |
+All times use `Asia/Kolkata`.
 
 ---
 
 ## Tech Stack
 
-Backend  
-Python  
-Django  
-
-Database  
-SQLite (Development)  
-PostgreSQL (Recommended for Production)
-
-Frontend  
-Django Templates  
-HTML  
-CSS  
-JavaScript  
-
-External Integrations  
-Google Sheets API  
-gspread  
-google-auth  
-
-Libraries  
-openpyxl  
-pandas  
-
-Storage  
-Local media storage for captured images
+| Layer | Technology |
+|---|---|
+| Backend | Python, Django |
+| Database | PostgreSQL |
+| Frontend | Django templates, HTML, CSS, JavaScript (camera via `getUserMedia`) |
+| Integrations | Google Sheets API (`gspread`, `google-auth`) |
+| Data | pandas, openpyxl, numpy |
 
 ---
 
-## Project Structure
+## How It Works
 
+```
+Browser camera ──► POST /mark/  (employee, IN/OUT, base64 photo)
+                     │ validate: one IN + one OUT per day, minimum gap
+                     │ compute remark: On time / Late / Half Day
+                     │ save Attendance row
+                     ▼
+              post_save signal ──► background thread ──► employee's Google Sheet
+```
 
-attendance_system/
-│
-├── attendance/
-│ ├── models.py
-│ ├── views.py
-│ ├── signals.py
-│ ├── utils.py
-│
-├── templates/
-├── static/
-├── media/
-├── manage.py
-└── requirements.txt
+### Models
 
+- `Employee` — employee ID, name, branch and photo
+- `Attendance` — date, in/out time, in/out photo, hours worked, status and remark
+- `Holiday` — company holiday calendar
+
+### Routes
+
+| Route | Purpose |
+|---|---|
+| `/` | Check-in / check-out screen |
+| `/mark/` | Attendance submission endpoint |
+| `/dashboard/` | Filterable attendance dashboard |
+| `/employee/add/` | Add an employee |
+| `/export_excel/` | Export from the database |
+| `/export_excel_from_google_sheets/` | Export from Google Sheets |
 
 ---
 
-## Installation
+## Local Setup
 
-Clone repository
+**Prerequisites:** Python 3.10+, pip, PostgreSQL
 
+```bash
+git clone https://github.com/Shivam-123-yadav/TrackAttend-Smart-Attendance-Tracker.git
+cd TrackAttend-Smart-Attendance-Tracker
 
-git clone https://github.com/YOUR_USERNAME/klickit-attendance-system.git
-
-
-Navigate to project
-
-
-cd klickit-attendance-system
-
-
-Install dependencies
-
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
 
 pip install -r requirements.txt
+```
 
+### Configuration
 
-Run migrations
+Secrets are read from environment variables, never committed. Copy the template and fill it in:
 
+```bash
+cp .env.example .env
+```
 
+| Variable | Purpose |
+|---|---|
+| `DJANGO_SECRET_KEY` | Django cryptographic signing key |
+| `DJANGO_DEBUG` | `True` locally, `False` in production |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated hostnames, e.g. `localhost,127.0.0.1` |
+| `DB_PASSWORD` | PostgreSQL password (database `attendance_db`) |
+
+**Google Sheets:** create a Google Cloud service account with the Sheets and Drive APIs enabled, download
+its JSON key, and point the credentials path in `attendance/utils/` at it. Share each employee sheet with
+the service-account email. Keep the key file out of Git.
+
+### Run
+
+```bash
 python manage.py migrate
-
-
-Run development server
-
-
+python manage.py createsuperuser
 python manage.py runserver
+```
 
+Open http://127.0.0.1:8000/ (admin panel at `/admin/`).
 
 ---
 
-## Future Improvements
+## Roadmap
 
-- Secure authentication with JWT
-- Production deployment with Docker
-- Logging & monitoring system
-- Improved error handling
-- Cloud storage for images
+- Face-match verification against a reference photo
+- Geo-fenced check-in
+- Leave requests and approvals
 
 ---
 
 ## Author
 
-Shivam Yadav  
-Full Stack Developer  
-
-LinkedIn  
-https://www.linkedin.com/in/shivam-yadav-23b4a1317/
-
-Portfolio  
-https://my-portfolio-eta-eight-21.vercel.app/
+**Shivam Yadav** — Python / Django Developer · [GitHub](https://github.com/Shivam-123-yadav)
