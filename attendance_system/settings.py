@@ -1,10 +1,14 @@
 import os
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
-SECRET_KEY = 'replace-this-with-a-secure-secret-in-prod'
-DEBUG = True
-import os
-from pathlib import Path
+DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() == "true"
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Set the DJANGO_SECRET_KEY environment variable.")
+    SECRET_KEY = "django-insecure-local-development-only"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -62,7 +66,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'attendance_db',
         'USER': 'attendance_user',
-        'PASSWORD': 'strongpassword',
+        'PASSWORD': os.environ.get('DB_PASSWORD', ''),
         'HOST': 'localhost',
         'PORT': '5432',
     }

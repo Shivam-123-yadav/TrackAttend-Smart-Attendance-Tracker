@@ -8,3 +8,13 @@ venv/
 creds/
 *.json
 .env
+
+# Local, generated and secret files
+.venv/
+env/
+*.sqlite3
+logs/
+nohup.out
+node_modules/
+.vscode/
+.DS_Store
